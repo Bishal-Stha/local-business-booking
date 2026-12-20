@@ -17,11 +17,19 @@ The pure calculation logic lives in `backend/slot_engine.py` with no database or
 
 Unit tests live in `tests/test_slot_engine.py` and pass with `pytest tests/test_slot_engine.py`.
 
+## Database, double-booking protection & admin auth
+
+SQLAlchemy 2.x models live in `backend/models.py`:
+- `business_settings`, `services`, `working_hours`, `blocked_dates`, `bookings`, and `admin_users`
+- Active double-booking protection uses a **partial unique index** `uq_bookings_resource_start_confirmed` on `(resource_id, start_at_utc) WHERE status = 'confirmed'` (supported by both SQLite and PostgreSQL). That guarantees two simultaneous requests cannot both reserve the exact same slot while keeping cancelled bookings as history and allowing cancelled slots to be booked again.
+- Owner login uses **Argon2id** password hashing (`argon2-cffi`) and **HS256 JWT** tokens (`PyJWT`).
+- `backend/seed.py` is idempotent and seeds the sample business (`Sample Itahari Salon & Grooming`), 4 services, Sun–Fri `10:00–19:00` hours (with `13:00–14:00` break, Saturday closed), and 1 local demo admin user (`DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD`).
+
 ## Status
 
 - [x] Scaffold, `.gitignore`, `.env.example`, `requirements.txt`
 - [x] Pure `slot_engine.py` + `Asia/Kathmandu` helpers + unit tests
-- [ ] SQLAlchemy models with double-booking protection, JWT admin auth, and seed script
+- [x] SQLAlchemy models with double-booking protection, JWT admin auth, and seed script
 - [ ] FastAPI public and admin endpoints with WhatsApp confirmation URLs
 - [ ] API and concurrent double-booking tests plus CI workflow
 - [ ] Mobile-first React + Vite customer and admin UI
