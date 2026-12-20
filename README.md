@@ -25,11 +25,27 @@ SQLAlchemy 2.x models live in `backend/models.py`:
 - Owner login uses **Argon2id** password hashing (`argon2-cffi`) and **HS256 JWT** tokens (`PyJWT`).
 - `backend/seed.py` is idempotent and seeds the sample business (`Sample Itahari Salon & Grooming`), 4 services, Sun–Fri `10:00–19:00` hours (with `13:00–14:00` break, Saturday closed), and 1 local demo admin user (`DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD`).
 
+## API endpoints
+
+Public (no account required):
+- `GET /health` — liveness check and configured timezone
+- `GET /business` — sample business profile, working hours, and upcoming blocked dates
+- `GET /services` — active bookable services
+- `GET /availability?service_id=&date=YYYY-MM-DD` — live available slots (rejects past dates with `422`)
+- `POST /bookings` — re-validates the slot inside a transaction, returns `409 Conflict` (`"This slot was just taken. Please pick another time."`) on race conditions, and returns a prefilled WhatsApp `wa.me` confirmation URL
+
+Owner admin (JWT Bearer via `POST /admin/login`):
+- `POST /admin/login`
+- `GET /admin/bookings`, `PATCH /admin/bookings/{id}/cancel`
+- `GET /admin/blocks`, `POST /admin/blocks`, `DELETE /admin/blocks/{id}`
+- `GET /admin/services`, `POST /admin/services`, `PATCH /admin/services/{id}`
+- `GET /admin/hours`, `PUT /admin/hours`
+
 ## Status
 
 - [x] Scaffold, `.gitignore`, `.env.example`, `requirements.txt`
 - [x] Pure `slot_engine.py` + `Asia/Kathmandu` helpers + unit tests
 - [x] SQLAlchemy models with double-booking protection, JWT admin auth, and seed script
-- [ ] FastAPI public and admin endpoints with WhatsApp confirmation URLs
+- [x] FastAPI public and admin endpoints with WhatsApp confirmation URLs
 - [ ] API and concurrent double-booking tests plus CI workflow
 - [ ] Mobile-first React + Vite customer and admin UI
