@@ -41,11 +41,21 @@ Owner admin (JWT Bearer via `POST /admin/login`):
 - `GET /admin/services`, `POST /admin/services`, `PATCH /admin/services/{id}`
 - `GET /admin/hours`, `PUT /admin/hours`
 
+## Tests & CI
+
+`tests/test_slot_engine.py` (22 unit tests) and `tests/test_api.py` (10 integration & concurrency tests) verify:
+- Slot boundaries, closing time, lunch breaks, buffer collisions, Saturday closed, blocked dates, past slots today, and `Asia/Kathmandu` (`10:00 NPT == 04:15 UTC`)
+- Full booking lifecycle, WhatsApp `wa.me` link contents, cancel-and-rebook flow, invalid phone / past date `422`, and admin JWT protection
+- Real concurrent race tests (`ThreadPoolExecutor` + `threading.Barrier`) firing two simultaneous `POST /bookings` requests for both the exact same slot and overlapping slots — exactly one returns `201 Created` and one returns `409 Conflict`
+- Direct database enforcement of the partial unique index (`IntegrityError` on duplicate confirmed slots)
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the markdown check and `pytest` on every push.
+
 ## Status
 
 - [x] Scaffold, `.gitignore`, `.env.example`, `requirements.txt`
 - [x] Pure `slot_engine.py` + `Asia/Kathmandu` helpers + unit tests
 - [x] SQLAlchemy models with double-booking protection, JWT admin auth, and seed script
 - [x] FastAPI public and admin endpoints with WhatsApp confirmation URLs
-- [ ] API and concurrent double-booking tests plus CI workflow
+- [x] API and concurrent double-booking tests plus CI workflow
 - [ ] Mobile-first React + Vite customer and admin UI
