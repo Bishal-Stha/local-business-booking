@@ -51,6 +51,12 @@ Owner admin (JWT Bearer via `POST /admin/login`):
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the markdown check and `pytest` on every push.
 
+## Frontend UI
+
+The React + Vite frontend (`frontend/`) is designed mobile-first (tested at 390px phone width and desktop) with minimal dependencies (`react`, `react-dom`, `vite`, `@vitejs/plugin-react`):
+- **Customer flow** (no login): service picker → next-14-day date picker (flags closed & blocked days) → slot grid → name/phone form → confirmation screen with a prefilled WhatsApp `wa.me` button. On a `409 Conflict`, it shows the message and refreshes slots automatically.
+- **Owner admin view**: Argon2/JWT login → bookings list with date filter & Cancel button → block/unblock holiday dates → view, hide/show, and add services.
+
 ## Status
 
 - [x] Scaffold, `.gitignore`, `.env.example`, `requirements.txt`
@@ -58,4 +64,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the markdown check and `pytest`
 - [x] SQLAlchemy models with double-booking protection, JWT admin auth, and seed script
 - [x] FastAPI public and admin endpoints with WhatsApp confirmation URLs
 - [x] API and concurrent double-booking tests plus CI workflow
-- [ ] Mobile-first React + Vite customer and admin UI
+- [x] Mobile-first React + Vite customer and admin UI
