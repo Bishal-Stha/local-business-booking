@@ -3,7 +3,7 @@ import { api } from "../api.js";
 
 const STORAGE_KEY = "lbb_admin_token";
 
-export default function AdminPanel({ onDataChanged }) {
+export default function AdminPanel({ onDataChanged, demoMode = false }) {
   const [token, setToken] = useState(() => sessionStorage.getItem(STORAGE_KEY) || "");
   const [adminEmail, setAdminEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -166,10 +166,29 @@ export default function AdminPanel({ onDataChanged }) {
     return (
       <section className="card">
         <h2>Owner admin sign in</h2>
-        <p className="muted small">
-          Protected with Argon2id + JWT. Use your configured <code>DEMO_ADMIN_EMAIL</code> and{" "}
-          <code>DEMO_ADMIN_PASSWORD</code> from <code>.env</code>.
-        </p>
+        {demoMode ? (
+          <div className="demo-hint-box">
+            <div>
+              <strong>Browser Demo Mode:</strong> Sign in with <code>admin@example.com</code> /{" "}
+              <code>AdminDemo123!</code>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setAdminEmail("admin@example.com");
+                setPassword("AdminDemo123!");
+              }}
+            >
+              Fill demo credentials
+            </button>
+          </div>
+        ) : (
+          <p className="muted small">
+            Protected with Argon2id + JWT. Use your configured <code>DEMO_ADMIN_EMAIL</code> and{" "}
+            <code>DEMO_ADMIN_PASSWORD</code> from <code>.env</code>.
+          </p>
+        )}
         {loginError && <div className="alert alert-error">{loginError}</div>}
         <form className="form" onSubmit={handleLogin}>
           <label className="field">

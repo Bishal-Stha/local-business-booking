@@ -1,8 +1,39 @@
-const API_BASE = (
+import { demoBackend } from "./demoBackend.js";
+
+const CONFIGURED_API_URL = (
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_API_BASE_URL ||
-  "/api"
-).replace(/\/$/, "");
+  ""
+).trim();
+
+const API_BASE = (CONFIGURED_API_URL || "/api").replace(/\/$/, "");
+
+function isLocalhostHost() {
+  if (typeof window === "undefined") return true;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+let demoMode = !CONFIGURED_API_URL && !isLocalhostHost();
+const demoListeners = new Set();
+
+function activateDemoMode() {
+  if (!demoMode) {
+    demoMode = true;
+    for (const cb of demoListeners) {
+      cb(true);
+    }
+  }
+}
+
+export function isDemoMode() {
+  return demoMode;
+}
+
+export function subscribeDemoMode(cb) {
+  demoListeners.add(cb);
+  return () => demoListeners.delete(cb);
+}
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -19,18 +50,20 @@ async function request(path, options = {}) {
 
   const contentType = res.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
-    throw new Error(
-      "Booking API is not connected (received non-JSON response). Set VITE_API_URL or run the backend locally."
+    const err = new Error(
+      "Booking API is not connected (received non-JSON response)."
     );
+    err.isNetworkFallback = true;
+    throw err;
   }
 
   let data;
   try {
     data = await res.json();
   } catch {
-    throw new Error(
-      "Booking API is not connected (received non-JSON response). Set VITE_API_URL or run the backend locally."
-    );
+    const err = new Error("Booking API returned invalid JSON.");
+    err.isNetworkFallback = true;
+    throw err;
   }
 
   if (!res.ok) {
@@ -50,52 +83,122 @@ async function request(path, options = {}) {
   return data;
 }
 
+async function withDemoFallback(liveFn, demoFn) {
+  if (demoMode) {
+    return demoFn();
+  }
+  try {
+    return await liveFn();
+  } catch (err) {
+    // Only auto-fallback when VITE_API_URL is unset and the error is a network/proxy failure
+    const isNetworkErr =
+      err?.isNetworkFallback ||
+      err?.name === "TypeError" ||
+      (typeof err?.message === "string" && /failed to fetch|networkerror|load failed/i.test(err.message));
+
+    if (!CONFIGURED_API_URL && isNetworkErr) {
+      activateDemoMode();
+      return demoFn();
+    }
+    throw err;
+  }
+}
+
 function authHeader(token) {
   return { Authorization: `Bearer ${token}` };
 }
 
 export const api = {
-  getBusiness: () => request("/business"),
-  getServices: () => request("/services"),
+  getBusiness: () =>
+    withDemoFallback(
+      () => request("/business"),
+      () => demoBackend.getBusiness()
+    ),
+  getServices: () =>
+    withDemoFallback(
+      () => request("/services"),
+      () => demoBackend.getServices()
+    ),
   getAvailability: (serviceId, dateIso) =>
-    request(`/availability?service_id=${serviceId}&date=${encodeURIComponent(dateIso)}`),
+    withDemoFallback(
+      () => request(`/availability?service_id=${serviceId}&date=${encodeURIComponent(dateIso)}`),
+      () => demoBackend.getAvailability(serviceId, dateIso)
+    ),
   createBooking: (payload) =>
-    request("/bookings", { method: "POST", body: JSON.stringify(payload) }),
+    withDemoFallback(
+      () => request("/bookings", { method: "POST", body: JSON.stringify(payload) }),
+      () => demoBackend.createBooking(payload)
+    ),
 
   adminLogin: (email, password) =>
-    request("/admin/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+    withDemoFallback(
+      () => request("/admin/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+      () => demoBackend.adminLogin(email, password)
+    ),
   adminListBookings: (token, dateIso = "") =>
-    request(`/admin/bookings${dateIso ? `?date=${encodeURIComponent(dateIso)}` : ""}`, {
-      headers: authHeader(token),
-    }),
+    withDemoFallback(
+      () =>
+        request(`/admin/bookings${dateIso ? `?date=${encodeURIComponent(dateIso)}` : ""}`, {
+          headers: authHeader(token),
+        }),
+      () => demoBackend.adminListBookings(token, dateIso)
+    ),
   adminCancelBooking: (token, bookingId) =>
-    request(`/admin/bookings/${bookingId}/cancel`, {
-      method: "PATCH",
-      headers: authHeader(token),
-    }),
-  adminListBlocks: (token) => request("/admin/blocks", { headers: authHeader(token) }),
+    withDemoFallback(
+      () =>
+        request(`/admin/bookings/${bookingId}/cancel`, {
+          method: "PATCH",
+          headers: authHeader(token),
+        }),
+      () => demoBackend.adminCancelBooking(token, bookingId)
+    ),
+  adminListBlocks: (token) =>
+    withDemoFallback(
+      () => request("/admin/blocks", { headers: authHeader(token) }),
+      () => demoBackend.adminListBlocks(token)
+    ),
   adminCreateBlock: (token, payload) =>
-    request("/admin/blocks", {
-      method: "POST",
-      headers: authHeader(token),
-      body: JSON.stringify(payload),
-    }),
+    withDemoFallback(
+      () =>
+        request("/admin/blocks", {
+          method: "POST",
+          headers: authHeader(token),
+          body: JSON.stringify(payload),
+        }),
+      () => demoBackend.adminCreateBlock(token, payload)
+    ),
   adminDeleteBlock: (token, blockId) =>
-    request(`/admin/blocks/${blockId}`, {
-      method: "DELETE",
-      headers: authHeader(token),
-    }),
-  adminListServices: (token) => request("/admin/services", { headers: authHeader(token) }),
+    withDemoFallback(
+      () =>
+        request(`/admin/blocks/${blockId}`, {
+          method: "DELETE",
+          headers: authHeader(token),
+        }),
+      () => demoBackend.adminDeleteBlock(token, blockId)
+    ),
+  adminListServices: (token) =>
+    withDemoFallback(
+      () => request("/admin/services", { headers: authHeader(token) }),
+      () => demoBackend.adminListServices(token)
+    ),
   adminCreateService: (token, payload) =>
-    request("/admin/services", {
-      method: "POST",
-      headers: authHeader(token),
-      body: JSON.stringify(payload),
-    }),
+    withDemoFallback(
+      () =>
+        request("/admin/services", {
+          method: "POST",
+          headers: authHeader(token),
+          body: JSON.stringify(payload),
+        }),
+      () => demoBackend.adminCreateService(token, payload)
+    ),
   adminUpdateService: (token, serviceId, payload) =>
-    request(`/admin/services/${serviceId}`, {
-      method: "PATCH",
-      headers: authHeader(token),
-      body: JSON.stringify(payload),
-    }),
+    withDemoFallback(
+      () =>
+        request(`/admin/services/${serviceId}`, {
+          method: "PATCH",
+          headers: authHeader(token),
+          body: JSON.stringify(payload),
+        }),
+      () => demoBackend.adminUpdateService(token, serviceId, payload)
+    ),
 };

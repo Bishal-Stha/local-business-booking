@@ -76,7 +76,8 @@ Admin passwords are hashed with Argon2id (`argon2-cffi`). Sessions use HS256 JWT
 
 - **Live Frontend (Vercel):** https://local-business-booking-ui.vercel.app
   - Configured with `frontend/vercel.json` for SPA fallback routing.
-  - Set `VITE_API_URL` in Vercel project environment variables to your deployed backend URL (e.g. `https://local-business-booking-api.onrender.com`) so `frontend/src/api.js` targets the live API instead of the local `/api` dev proxy.
+  - **Automatic Browser Demo Mode:** When `VITE_API_URL` is unset on non-localhost hosts (or if the API is unreachable without `VITE_API_URL`), the frontend automatically switches to **Demo Mode (Browser Storage)** via `frontend/src/demoBackend.js`, persisting bookings, blocked dates, services, `Asia/Kathmandu` slot availability, WhatsApp `wa.me` links, and Owner demo login (`admin@example.com` / `AdminDemo123!`) in `localStorage`.
+  - Set `VITE_API_URL` in Vercel project environment variables to your deployed backend URL (e.g. `https://local-business-booking-api.onrender.com`) to connect `frontend/src/api.js` to a live FastAPI backend instead.
 - **Backend (Render via `render.yaml`):**
   1. Connect this repository in Render as a Blueprint (uses `render.yaml`).
   2. Render provisions the Python web service (`uvicorn backend.main:app --host 0.0.0.0 --port $PORT`, health check `/health`), a managed PostgreSQL database wired to `DATABASE_URL`, and an auto-generated `JWT_SECRET_KEY`.
