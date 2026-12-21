@@ -46,7 +46,11 @@ def load_settings() -> Settings:
         default_buffer_minutes=int(os.getenv("DEFAULT_BUFFER_MINUTES", "10")),
         slot_step_minutes=int(os.getenv("SLOT_STEP_MINUTES", "15")),
         database_url=os.getenv("DATABASE_URL", "sqlite:///./booking_demo.db"),
-        jwt_secret=os.getenv("JWT_SECRET", "change-this-demo-secret-before-deploying"),
+        jwt_secret=(
+            os.getenv("JWT_SECRET")
+            or os.getenv("JWT_SECRET_KEY")
+            or "change-this-demo-secret-before-deploying"
+        ),
         jwt_expire_minutes=int(os.getenv("JWT_EXPIRE_MINUTES", "480")),
         demo_admin_email=os.getenv("DEMO_ADMIN_EMAIL", "owner@example.test"),
         demo_admin_password=os.getenv("DEMO_ADMIN_PASSWORD", "demo-owner-password"),
