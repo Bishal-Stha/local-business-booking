@@ -33,7 +33,7 @@ function formatReadableDate(iso) {
   return `${DAY_NAMES[dt.getUTCDay()]}, ${d} ${MONTH_NAMES[dt.getUTCMonth()]} ${y}`;
 }
 
-export default function CustomerBooking({ business, services }) {
+export default function CustomerBooking({ business, services, offlineDemo = false }) {
   const [selectedService, setSelectedService] = useState(null);
   const [selectedDate, setSelectedDate] = useState("");
   const [availability, setAvailability] = useState(null);
@@ -76,6 +76,33 @@ export default function CustomerBooking({ business, services }) {
   async function fetchSlots(serviceId, dateIso) {
     setLoadingSlots(true);
     setError("");
+    if (offlineDemo) {
+      const [y, m, d] = dateIso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      const pyWd = pythonWeekday(dt.getUTCDay());
+      if (closedWeekdays.has(pyWd)) {
+        setAvailability({ is_closed: true, is_blocked: false, slots: [] });
+      } else {
+        const sampleTimes = [
+          { label: "09:30 AM", utcHour: "03:45:00Z" },
+          { label: "10:30 AM", utcHour: "04:45:00Z" },
+          { label: "11:30 AM", utcHour: "05:45:00Z" },
+          { label: "01:30 PM", utcHour: "07:45:00Z" },
+          { label: "03:00 PM", utcHour: "09:15:00Z" },
+          { label: "04:30 PM", utcHour: "10:45:00Z" },
+        ];
+        setAvailability({
+          is_closed: false,
+          is_blocked: false,
+          slots: sampleTimes.map((t) => ({
+            label: t.label,
+            start_at_utc: `${dateIso}T${t.utcHour}`,
+          })),
+        });
+      }
+      setLoadingSlots(false);
+      return;
+    }
     try {
       const data = await api.getAvailability(serviceId, dateIso);
       setAvailability(data);
@@ -116,6 +143,20 @@ export default function CustomerBooking({ business, services }) {
     if (!selectedService || !selectedSlot) return;
     setSubmitting(true);
     setError("");
+    if (offlineDemo) {
+      setConfirmed({
+        reference_code: "OFFLINE-PREVIEW",
+        customer_name: name.trim(),
+        service_name: selectedService.name,
+        duration_minutes: selectedService.duration_minutes,
+        date_local: selectedDate,
+        time_label: selectedSlot.label,
+        price_npr: selectedService.price_npr,
+        whatsapp_url: null,
+      });
+      setSubmitting(false);
+      return;
+    }
     try {
       const booking = await api.createBooking({
         service_id: selectedService.id,

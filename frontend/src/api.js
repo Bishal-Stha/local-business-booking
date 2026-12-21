@@ -17,11 +17,20 @@ async function request(path, options = {}) {
     return null;
   }
 
-  let data = null;
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(
+      "Booking API is not connected (received non-JSON response). Set VITE_API_URL or run the backend locally."
+    );
+  }
+
+  let data;
   try {
     data = await res.json();
   } catch {
-    data = null;
+    throw new Error(
+      "Booking API is not connected (received non-JSON response). Set VITE_API_URL or run the backend locally."
+    );
   }
 
   if (!res.ok) {
@@ -32,6 +41,10 @@ async function request(path, options = {}) {
     const err = new Error(message);
     err.status = res.status;
     throw err;
+  }
+
+  if (data === null || data === undefined) {
+    throw new Error("Booking API returned an empty response.");
   }
 
   return data;

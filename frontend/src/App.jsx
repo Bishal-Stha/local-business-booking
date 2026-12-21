@@ -3,18 +3,76 @@ import { api } from "./api.js";
 import AdminPanel from "./components/AdminPanel.jsx";
 import CustomerBooking from "./components/CustomerBooking.jsx";
 
+function kathmanduTodayIso() {
+  const nptOffsetMs = (5 * 60 + 45) * 60 * 1000;
+  return new Date(Date.now() + nptOffsetMs).toISOString().slice(0, 10);
+}
+
+function buildSampleBusiness() {
+  return {
+    name: "Sample Itahari Salon & Grooming",
+    address: "Itahari-6, Sunsari · Offline UI Preview",
+    whatsapp_number: "9779800000000",
+    today_local: kathmanduTodayIso(),
+    working_hours: [
+      { weekday: 0, is_closed: false },
+      { weekday: 1, is_closed: false },
+      { weekday: 2, is_closed: false },
+      { weekday: 3, is_closed: false },
+      { weekday: 4, is_closed: false },
+      { weekday: 5, is_closed: true },
+      { weekday: 6, is_closed: false },
+    ],
+    blocked_dates: [],
+  };
+}
+
+const SAMPLE_SERVICES = [
+  {
+    id: 1,
+    name: "Haircut & Styling",
+    description: "Classic cut, wash, and blow-dry finish.",
+    duration_minutes: 30,
+    price_npr: 350,
+  },
+  {
+    id: 2,
+    name: "Beard Trim & Hot Towel",
+    description: "Precision beard shaping with soothing hot towel.",
+    duration_minutes: 20,
+    price_npr: 200,
+  },
+  {
+    id: 3,
+    name: "Haircut + Beard Combo",
+    description: "Complete grooming session at a bundled rate.",
+    duration_minutes: 45,
+    price_npr: 500,
+  },
+  {
+    id: 4,
+    name: "Head Massage & Wash",
+    description: "Relaxing oil massage followed by shampoo.",
+    duration_minutes: 30,
+    price_npr: 400,
+  },
+];
+
 export default function App() {
   const [view, setView] = useState("book");
   const [business, setBusiness] = useState(null);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [offlineDemo, setOfflineDemo] = useState(false);
 
   const loadPublic = useCallback(async () => {
+    setLoading(true);
+    setOfflineDemo(false);
     try {
       const [biz, svcs] = await Promise.all([api.getBusiness(), api.getServices()]);
       setBusiness(biz);
-      setServices(svcs);
+      setServices(Array.isArray(svcs) ? svcs : []);
       setLoadError("");
     } catch (err) {
       setLoadError(
@@ -24,6 +82,14 @@ export default function App() {
       setLoading(false);
     }
   }, []);
+
+  function startOfflineDemo() {
+    setBusiness(buildSampleBusiness());
+    setServices(SAMPLE_SERVICES);
+    setLoadError("");
+    setOfflineDemo(true);
+    setView("book");
+  }
 
   useEffect(() => {
     loadPublic();
@@ -67,12 +133,52 @@ export default function App() {
         ) : loadError ? (
           <section className="card">
             <div className="alert alert-error">{loadError}</div>
-            <button className="btn btn-primary" type="button" onClick={loadPublic}>
-              Retry
-            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginTop: "0.75rem" }}>
+              <button className="btn btn-primary" type="button" onClick={loadPublic}>
+                Retry
+              </button>
+              <button className="btn btn-secondary" type="button" onClick={startOfflineDemo}>
+                Preview Sample Schedule (Offline Demo)
+              </button>
+            </div>
           </section>
         ) : view === "book" ? (
-          <CustomerBooking business={business} services={services} />
+          <>
+            {offlineDemo && (
+              <div className="alert alert-ok" role="status" style={{ marginBottom: "1rem" }}>
+                <strong>Offline UI Preview:</strong> Exploring sample schedule for{" "}
+                <strong>Sample Itahari Salon &amp; Grooming</strong> without a live backend.{" "}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginLeft: "0.5rem" }}
+                  onClick={loadPublic}
+                >
+                  Reconnect to API
+                </button>
+              </div>
+            )}
+            <CustomerBooking
+              business={business}
+              services={services || []}
+              offlineDemo={offlineDemo}
+            />
+          </>
+        ) : offlineDemo ? (
+          <section className="card">
+            <div className="alert alert-error">
+              Owner panel requires a live FastAPI backend. Connect <code>VITE_API_URL</code> or
+              run the backend locally to manage bookings and services.
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginTop: "0.75rem" }}>
+              <button className="btn btn-primary" type="button" onClick={loadPublic}>
+                Reconnect to API
+              </button>
+              <button className="btn btn-secondary" type="button" onClick={() => setView("book")}>
+                Back to Offline Booking Preview
+              </button>
+            </div>
+          </section>
         ) : (
           <AdminPanel onDataChanged={loadPublic} />
         )}
