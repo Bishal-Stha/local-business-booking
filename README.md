@@ -74,13 +74,13 @@ Admin passwords are hashed with Argon2id (`argon2-cffi`). Sessions use HS256 JWT
 
 ## Deployment
 
-- **Live Frontend (Vercel):** https://frontend-kappa-wheat-63.vercel.app
+- **Live Frontend (Vercel):** https://local-business-booking-ui.vercel.app
   - Configured with `frontend/vercel.json` for SPA fallback routing.
   - Set `VITE_API_URL` in Vercel project environment variables to your deployed backend URL (e.g. `https://local-business-booking-api.onrender.com`) so `frontend/src/api.js` targets the live API instead of the local `/api` dev proxy.
 - **Backend (Render via `render.yaml`):**
   1. Connect this repository in Render as a Blueprint (uses `render.yaml`).
   2. Render provisions the Python web service (`uvicorn backend.main:app --host 0.0.0.0 --port $PORT`, health check `/health`), a managed PostgreSQL database wired to `DATABASE_URL`, and an auto-generated `JWT_SECRET_KEY`.
-  3. Set `CORS_ORIGINS` to include your Vercel frontend URL (`https://frontend-kappa-wheat-63.vercel.app`).
+  3. Set `CORS_ORIGINS` to include your Vercel frontend URL (`https://local-business-booking-ui.vercel.app`).
 - **Backend (Railway via `railway.toml`):**
   1. Create a new Railway project from this repository (uses `railway.toml` with Nixpacks and `/health` healthcheck).
   2. Add a PostgreSQL service and wire `DATABASE_URL`, set `JWT_SECRET_KEY` (or `JWT_SECRET`), and set `CORS_ORIGINS` to your Vercel frontend URL.
